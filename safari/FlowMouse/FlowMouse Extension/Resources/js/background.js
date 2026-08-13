@@ -1310,7 +1310,10 @@ const MENU_ID_REFRESH = 'flowmouse-need-refresh';
 const MENU_ID_RESTRICTED = 'flowmouse-restricted';
 const MENU_ID_BLACKLIST = 'flowmouse-blacklist-toggle';
 
-let fileSchemeAllowed = false;
+// hasFileSchemeQuery is false on Safari, which has no isAllowedFileSchemeAccess
+// API to query — default to allowed there instead of permanently restricted,
+// since content-script injection (not this flag) is what actually gates access.
+let fileSchemeAllowed = !self.FlowMouseCompat.hasFileSchemeQuery;
 if (self.FlowMouseCompat.hasFileSchemeQuery) {
 	chrome.extension.isAllowedFileSchemeAccess().then(v => { fileSchemeAllowed = v; });
 }
@@ -1651,7 +1654,10 @@ async function notifyDownloadError(tabId) {
 
 async function requestPermission(permissions, windowId) {
 	if (permissions.includes('incognito')) {
-		if (!self.FlowMouseCompat.hasIncognitoQuery) return true;
+		// hasIncognitoQuery is false on Safari, which has no isAllowedIncognitoAccess
+		// API to verify the grant — fail closed instead of assuming it's granted,
+		// since callers act on this by actually creating a private window.
+		if (!self.FlowMouseCompat.hasIncognitoQuery) return false;
 		const isAllowed = await chrome.extension.isAllowedIncognitoAccess();
 		if (isAllowed) return true;
 	} else {
@@ -1664,7 +1670,7 @@ async function requestPermission(permissions, windowId) {
 
 		const checkGranted = async () => {
 			if (permissions.includes('incognito')) {
-				if (!self.FlowMouseCompat.hasIncognitoQuery) return true;
+				if (!self.FlowMouseCompat.hasIncognitoQuery) return false;
 				return await chrome.extension.isAllowedIncognitoAccess();
 			}
 			return await chrome.permissions.contains({ permissions: permissions });
